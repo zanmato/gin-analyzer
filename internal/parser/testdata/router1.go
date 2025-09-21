@@ -12,10 +12,11 @@ func Router() *gin.Engine {
 		c.String(http.StatusOK, "Hello, World!")
 	})
 	r.POST("/", Handler)
-	
+
 	// Route groups
 	api := r.Group("/api")
 	{
+		// EXPECTATION: Entire url /api/users
 		api.GET("/users", func(c *gin.Context) {
 			var query struct {
 				Limit int `form:"limit"`
@@ -26,13 +27,14 @@ func Router() *gin.Engine {
 			}
 			c.JSON(http.StatusOK, gin.H{"users": []string{}})
 		})
-		
+
 		v1 := api.Group("/v1")
 		{
+			// EXPECTATION: Entire url /api/v1/posts
 			v1.POST("/posts", PostHandler)
 		}
 	}
-	
+
 	return r
 }
 
@@ -63,12 +65,12 @@ func PostHandler(c *gin.Context) {
 		Title   string `json:"title"`
 		Content string `json:"content"`
 	}
-	
+
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	
+
 	c.JSON(http.StatusOK, gin.H{"message": "Post created"})
 }
 

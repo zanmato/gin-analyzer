@@ -1,0 +1,11 @@
+.DS_Store
+gin-analyzer
+test-output
+temp_handlers
+api-docs
+generated
+
+# Test output directories
+internal/vuegenerator/testdata/out
+internal/vuegenerator/testdata/out-project
+internal/vuegenerator/testdata/out-issues

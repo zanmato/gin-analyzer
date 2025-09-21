@@ -1,0 +1,28 @@
+{{- if .Imports}}
+{{range .Imports}}import type { {{join .Types ","}} } from '{{.Source}}'
+{{end}}
+{{- end}}
+
+{{- range .Enums}}
+export enum {{.Name}} {
+{{- range .Values}}
+  {{.Name}} = {{.Value}},
+{{- end}}
+}
+{{end}}
+
+{{- range .Interfaces}}
+{{- if .Comment}}
+/**
+ * {{.Comment}}
+ */
+{{- end}}
+export interface {{.Name}} {
+{{- range .Fields}}
+  {{- if .Comment}}
+  /** {{.Comment}} */
+  {{- end}}
+  {{.JsonName}}{{if .Optional}}?{{end}}: {{.TypescriptType}};
+{{- end}}
+}
+{{end}}
