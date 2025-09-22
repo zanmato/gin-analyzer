@@ -135,7 +135,9 @@ func (ig *InterfaceGenerator) generateInterfaceFile(packageName string, types []
 			for _, typeName := range uniqueTypes {
 				// Transform "Type" from "package.Type" to "PackageType" using existing logic
 				transformedTypeName := ig.cleanInterfaceName(importPackage + "." + typeName)
-				transformedTypes = append(transformedTypes, transformedTypeName)
+				// Create alias import: "OriginalType as TransformedType"
+				aliasImport := fmt.Sprintf("%s as %s", typeName, transformedTypeName)
+				transformedTypes = append(transformedTypes, aliasImport)
 			}
 
 			data.Imports = append(data.Imports, TypeImport{

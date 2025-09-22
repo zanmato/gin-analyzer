@@ -548,13 +548,13 @@ func TestComposableGenerator(t *testing.T) {
 	file := files[0]
 
 	// Check filename
-	if !strings.Contains(file.Path, "useApiApi.ts") {
-		t.Errorf("Expected useApiApi.ts, got %s", file.Path)
+	if !strings.Contains(file.Path, "useApiUsersApi.ts") {
+		t.Errorf("Expected useApiUsersApi.ts, got %s", file.Path)
 	}
 
 	// Check content
 	content := file.Content
-	if !strings.Contains(content, "export function useApiApi()") {
+	if !strings.Contains(content, "export function useApiUsersApi()") {
 		t.Error("Expected composable function")
 	}
 
