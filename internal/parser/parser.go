@@ -6,12 +6,14 @@ import (
 	"go/parser"
 	"go/token"
 	"strings"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 // Parser handles parsing Go source files to extract response types
 type Parser struct {
 	fileSet *token.FileSet
-	pkg     *ast.Package
 	file    *ast.File
 
 	// Maps for quick lookups
@@ -61,7 +63,8 @@ func (p *Parser) collectTypes() error {
 		switch node := n.(type) {
 		case *ast.GenDecl:
 			// Handle type declarations and const blocks
-			if node.Tok == token.TYPE {
+			switch node.Tok {
+			case token.TYPE:
 				for _, spec := range node.Specs {
 					if ts, ok := spec.(*ast.TypeSpec); ok {
 						if structType, ok := ts.Type.(*ast.StructType); ok {
@@ -69,7 +72,7 @@ func (p *Parser) collectTypes() error {
 						}
 					}
 				}
-			} else if node.Tok == token.CONST {
+			case token.CONST:
 				// Handle enum-like const blocks
 				p.parseEnumBlock(node)
 			}
@@ -283,7 +286,7 @@ func (p *Parser) analyzeHandlerFuncLit(funcLit *ast.FuncLit, factoryName string,
 
 	// Collect nested anonymous structs from inline structs
 	for name, structType := range inlineStructs {
-		p.collectNestedAnonymousStructs(structType, result, strings.Title(name), 0)
+		p.collectNestedAnonymousStructs(structType, result, cases.Title(language.English).String(name), 0)
 	}
 }
 
@@ -350,7 +353,7 @@ func (p *Parser) analyzeHandler(fn *ast.FuncDecl, result *ParseResult) error {
 
 	// Collect nested anonymous structs from inline structs
 	for name, structType := range inlineStructs {
-		p.collectNestedAnonymousStructs(structType, result, strings.Title(name), 0)
+		p.collectNestedAnonymousStructs(structType, result, cases.Title(language.English).String(name), 0)
 	}
 
 	return nil
@@ -395,11 +398,6 @@ func (p *Parser) collectInlineStructs(body *ast.BlockStmt) map[string]*ast.Struc
 	return inlineStructs
 }
 
-// analyzeResponseCalls analyzes c.JSON() calls to extract response types
-func (p *Parser) analyzeResponseCalls(body *ast.BlockStmt, inlineStructs map[string]*ast.StructType, result *ParseResult) {
-	p.analyzeResponseCallsWithHandler(body, inlineStructs, result, "")
-}
-
 // analyzeResponseCallsWithHandler analyzes c.JSON() calls with handler name context
 func (p *Parser) analyzeResponseCallsWithHandler(body *ast.BlockStmt, inlineStructs map[string]*ast.StructType, result *ParseResult, handlerName string) {
 	ast.Inspect(body, func(n ast.Node) bool {
@@ -430,12 +428,12 @@ func (p *Parser) analyzeBindingCallsWithHandler(body *ast.BlockStmt, inlineStruc
 		if call, ok := n.(*ast.CallExpr); ok {
 			if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
 				bindMethods := map[string]string{
-					"Bind":             "json",
-					"BindJSON":         "json",
-					"BindQuery":        "query",
-					"ShouldBind":       "json",
-					"ShouldBindJSON":   "json",
-					"ShouldBindQuery":  "query",
+					"Bind":            "json",
+					"BindJSON":        "json",
+					"BindQuery":       "query",
+					"ShouldBind":      "json",
+					"ShouldBindJSON":  "json",
+					"ShouldBindQuery": "query",
 				}
 
 				if bindType, exists := bindMethods[sel.Sel.Name]; exists && len(call.Args) > 0 {
@@ -530,7 +528,6 @@ func (p *Parser) extractResponseTypeWithHandler(expr ast.Expr, inlineStructs map
 	if respType == nil {
 		return nil
 	}
-
 
 	// If it's gin.H, rename it to HandlerName + Response
 	if respType.Name == "gin.H" && handlerName != "" {
@@ -673,7 +670,7 @@ func (p *Parser) extractGinHFields(expr ast.Expr) []FieldInfo {
 					tsType := baseType + strings.Repeat("[]", arrayDepth)
 
 					fields = append(fields, FieldInfo{
-						Name:           strings.Title(fieldName),
+						Name:           cases.Title(language.English).String(fieldName),
 						Type:           originalType,
 						TypescriptType: tsType,
 						JsonName:       fieldName,
@@ -714,17 +711,12 @@ func (p *Parser) inferTypeFromValue(value ast.Expr) string {
 	return "interface{}"
 }
 
-// extractBindingType extracts a ResponseType from a binding variable
-func (p *Parser) extractBindingType(varName string, inlineStructs map[string]*ast.StructType) *ResponseType {
-	return p.extractBindingTypeWithContext(varName, inlineStructs, "")
-}
-
 // extractBindingTypeWithContext extracts a ResponseType from a binding variable with handler context
 func (p *Parser) extractBindingTypeWithContext(varName string, inlineStructs map[string]*ast.StructType, handlerName string) *ResponseType {
 	// Check inline structs first
 	if structType, exists := inlineStructs[varName]; exists {
 		// Generate a name for the anonymous struct based on context
-		name := strings.Title(varName)
+		name := cases.Title(language.English).String(varName)
 		if handlerName != "" {
 			// Use handler name for unique naming: HandlerRequestBody, PostHandlerRequestBody, etc.
 			name = handlerName + "RequestBody"
@@ -805,7 +797,6 @@ func (p *Parser) extractStructFields(structType *ast.StructType) []FieldInfo {
 				Required:       true,      // Default to required unless omitempty is found
 			}
 
-
 			// Parse struct tags
 			if field.Tag != nil {
 				tag := strings.Trim(field.Tag.Value, "`")
@@ -846,11 +837,11 @@ func (p *Parser) collectNestedAnonymousStructs(structType *ast.StructType, resul
 			// Embedded struct
 			fieldName = p.getBaseTypeName(field.Type)
 		}
-		
+
 		// Generate a unique name for this nested struct
 		nestedStructName := parentName
 		if fieldName != "" {
-			nestedStructName += strings.Title(fieldName)
+			nestedStructName += cases.Title(language.English).String(fieldName)
 		} else {
 			nestedStructName += fmt.Sprintf("Item%d", i)
 		}
@@ -867,12 +858,12 @@ func (p *Parser) collectNestedAnonymousStructs(structType *ast.StructType, resul
 					StructType: structType,
 				}
 				result.ResponseTypes = append(result.ResponseTypes, *respType)
-				
+
 				// Recursively collect nested structs within this anonymous struct
 				p.collectNestedAnonymousStructs(structType, result, nestedStructName, i)
 			}
 		}
-		
+
 		// Check if this field is a pointer to an anonymous struct
 		if starExpr, ok := field.Type.(*ast.StarExpr); ok {
 			if structType, ok := starExpr.X.(*ast.StructType); ok {
@@ -885,12 +876,12 @@ func (p *Parser) collectNestedAnonymousStructs(structType *ast.StructType, resul
 					StructType: structType,
 				}
 				result.ResponseTypes = append(result.ResponseTypes, *respType)
-				
+
 				// Recursively collect nested structs within this anonymous struct
 				p.collectNestedAnonymousStructs(structType, result, nestedStructName, i)
 			}
 		}
-		
+
 		// Check if this field is a direct anonymous struct
 		if structType, ok := field.Type.(*ast.StructType); ok {
 			// Create a response type for this anonymous struct
@@ -902,7 +893,7 @@ func (p *Parser) collectNestedAnonymousStructs(structType *ast.StructType, resul
 				StructType: structType,
 			}
 			result.ResponseTypes = append(result.ResponseTypes, *respType)
-			
+
 			// Recursively collect nested structs within this anonymous struct
 			p.collectNestedAnonymousStructs(structType, result, nestedStructName, i)
 		}

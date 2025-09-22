@@ -8,6 +8,8 @@ import (
 	"text/template"
 
 	"github.com/zanmato/gin-analyzer/internal/parser"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 // ComposableGenerator generates Vue composables from parser data
@@ -66,14 +68,6 @@ func (cg *ComposableGenerator) groupRoutesByComposable(routes []parser.Route) []
 	})
 
 	return composables
-}
-
-// createComposableKey creates a unique key for composable grouping based on path segments
-func (cg *ComposableGenerator) createComposableKey(routeGroups []string) string {
-	// This function is called with routeGroups from the parser,
-	// but we need to create our own grouping based on path segments.
-	// For now, return "root" - the actual grouping will be done in groupRoutesByComposable
-	return "root"
 }
 
 // extractRoutePrefix extracts route prefix for grouping based on path segments before first parameter
@@ -170,7 +164,7 @@ func (cg *ComposableGenerator) createComposableData(key string, routes []parser.
 		// Remove duplicates
 		uniqueTypes := cg.removeDuplicates(types)
 		sort.Strings(uniqueTypes)
-		
+
 		// Determine if this is a namespace import by checking the source path
 		// e.g., "@/interfaces/customer.interfaces" -> namespace "Customer"
 		var importNamespace bool
@@ -178,10 +172,10 @@ func (cg *ComposableGenerator) createComposableData(key string, routes []parser.
 		if strings.HasPrefix(source, "@/interfaces/") && strings.HasSuffix(source, ".interfaces") {
 			filename := strings.TrimPrefix(source, "@/interfaces/")
 			filename = strings.TrimSuffix(filename, ".interfaces")
-			namespace = strings.Title(filename)
+			namespace = cases.Title(language.English).String(filename)
 			importNamespace = true
 		}
-		
+
 		typeImports = append(typeImports, TypeImport{
 			Types:           uniqueTypes,
 			Source:          source,
@@ -220,7 +214,7 @@ func (cg *ComposableGenerator) generateComposableName(key string) string {
 	name.WriteString("use")
 
 	for _, part := range parts {
-		name.WriteString(strings.Title(part))
+		name.WriteString(cases.Title(language.English).String(part))
 	}
 	name.WriteString("Api")
 
@@ -296,11 +290,11 @@ func (cg *ComposableGenerator) generateMethodName(handler, httpMethod, path stri
 
 	// Handle Index methods
 	if funcName == "Index" && pkgName != "" {
-		return "get" + strings.Title(cg.pluralize(pkgName))
+		return "get" + cases.Title(language.English).String(cg.pluralize(pkgName))
 	}
 	if strings.HasSuffix(funcName, "Index") {
 		base := strings.TrimSuffix(funcName, "Index")
-		return "get" + strings.Title(cg.pluralize(base))
+		return "get" + cases.Title(language.English).String(cg.pluralize(base))
 	}
 
 	// Handle anonymous functions - generate name from HTTP method + path segments
@@ -382,7 +376,7 @@ func (cg *ComposableGenerator) generateAnonymousMethodName(httpMethod, path stri
 
 	// Add meaningful path parts
 	for _, part := range meaningfulParts {
-		methodName.WriteString(strings.Title(part))
+		methodName.WriteString(cases.Title(language.English).String(part))
 	}
 
 	return methodName.String()
@@ -471,7 +465,7 @@ func (cg *ComposableGenerator) generateMethodSignature(rd RouteData) string {
 
 	// Add query parameters (always optional)
 	if len(rd.QueryParams) > 0 {
-		queryTypeName := strings.Title(rd.MethodName) + "QueryParams"
+		queryTypeName := cases.Title(language.English).String(rd.MethodName) + "QueryParams"
 		optionalParams = append(optionalParams, fmt.Sprintf("queryParams?: %s", queryTypeName))
 	}
 
@@ -566,17 +560,17 @@ func (cg *ComposableGenerator) prefixTypeWithNamespace(typeName, packageName str
 	if packageName == "" {
 		return typeName
 	}
-	
+
 	// For all packages including "main", prefix with namespace
 	// e.g., "Customer" from "customer" package becomes "Customer.Customer"
 	// e.g., "HandlerRequestBody" from "main" package becomes "Main.HandlerRequestBody"
-	namespace := strings.Title(packageName)
+	namespace := cases.Title(language.English).String(packageName)
 	return fmt.Sprintf("%s.%s", namespace, typeName)
 }
 
 // createQueryParamInterface creates an inline query parameter interface
 func (cg *ComposableGenerator) createQueryParamInterface(rd RouteData) InterfaceData {
-	interfaceName := strings.Title(rd.MethodName) + "QueryParams"
+	interfaceName := cases.Title(language.English).String(rd.MethodName) + "QueryParams"
 
 	var fields []FieldData
 	for _, param := range rd.QueryParams {
@@ -584,7 +578,7 @@ func (cg *ComposableGenerator) createQueryParamInterface(rd RouteData) Interface
 		processedType := cg.processTypeForNamespacing(param.Type)
 
 		fields = append(fields, FieldData{
-			Name:     strings.Title(param.Name),
+			Name:     cases.Title(language.English).String(param.Name),
 			Type:     processedType,
 			Optional: param.Optional,
 			JsonName: param.Name,
@@ -726,7 +720,7 @@ func (cg *ComposableGenerator) camelCase(s string) string {
 	// First word lowercase, rest title case
 	result := strings.ToLower(words[0])
 	for i := 1; i < len(words); i++ {
-		result += strings.Title(strings.ToLower(words[i]))
+		result += cases.Title(language.English).String(strings.ToLower(words[i]))
 	}
 
 	return result
@@ -791,15 +785,15 @@ func (cg *ComposableGenerator) extractBaseType(typeStr string) string {
 // needsImport checks if a type needs to be imported (not a primitive type)
 func (cg *ComposableGenerator) needsImport(typeName string) bool {
 	primitiveTypes := map[string]bool{
-		"string":    true,
-		"number":    true,
-		"boolean":   true,
-		"any":       true,
-		"void":      true,
-		"Date":      true,
-		"unknown":   true,
-		"never":     true,
-		"object":    true,
+		"string":  true,
+		"number":  true,
+		"boolean": true,
+		"any":     true,
+		"void":    true,
+		"Date":    true,
+		"unknown": true,
+		"never":   true,
+		"object":  true,
 	}
 
 	return !primitiveTypes[typeName] && typeName != ""

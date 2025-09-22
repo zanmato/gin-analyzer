@@ -9,6 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 var ErrHandlerNotFound = errors.New("handler not found")
@@ -26,7 +29,7 @@ type ProjectParser struct {
 	structs          map[string]*ast.StructType
 	enums            map[string][]EnumValue
 	routeGroups      map[string]*RouteGroup
-	
+
 	// Track which types are actually referenced in handlers
 	referencedTypes map[string]bool
 }
@@ -545,7 +548,7 @@ func (pp *ProjectParser) analyzeRouteHandler(route *Route) error {
 
 		// Collect nested anonymous structs from inline structs
 		for name, structType := range inlineStructs {
-			handlerParser.collectNestedAnonymousStructs(structType, result, strings.Title(name), 0)
+			handlerParser.collectNestedAnonymousStructs(structType, result, cases.Title(language.English).String(name), 0)
 		}
 
 		// Track referenced types directly from the AST
@@ -607,14 +610,10 @@ func (pp *ProjectParser) collectReferencedStructTypes(result *ParseResult, packa
 				typeName := field.Type
 
 				// Remove pointer prefix if present
-				if strings.HasPrefix(typeName, "*") {
-					typeName = strings.TrimPrefix(typeName, "*")
-				}
+				typeName = strings.TrimPrefix(typeName, "*")
 
 				// Remove array prefix if present
-				if strings.HasPrefix(typeName, "[]") {
-					typeName = strings.TrimPrefix(typeName, "[]")
-				}
+				typeName = strings.TrimPrefix(typeName, "[]")
 
 				// Skip primitive types
 				if typeName == "string" || typeName == "int" || typeName == "bool" || typeName == "float64" || typeName == "interface{}" {
@@ -715,7 +714,7 @@ func (pp *ProjectParser) trackReferencedTypesFromHandler(body *ast.BlockStmt, pa
 				}
 			}
 		}
-		
+
 		// Look for binding calls
 		if call, ok := n.(*ast.CallExpr); ok {
 			if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
@@ -723,7 +722,7 @@ func (pp *ProjectParser) trackReferencedTypesFromHandler(body *ast.BlockStmt, pa
 					"Bind": true, "BindJSON": true, "BindQuery": true,
 					"ShouldBind": true, "ShouldBindJSON": true, "ShouldBindQuery": true,
 				}
-				
+
 				if bindMethods[sel.Sel.Name] && len(call.Args) > 0 {
 					if unary, ok := call.Args[0].(*ast.UnaryExpr); ok && unary.Op == token.AND {
 						if ident, ok := unary.X.(*ast.Ident); ok {
@@ -736,7 +735,7 @@ func (pp *ProjectParser) trackReferencedTypesFromHandler(body *ast.BlockStmt, pa
 				}
 			}
 		}
-		
+
 		return true
 	})
 }
@@ -747,7 +746,7 @@ func (pp *ProjectParser) trackReferencedTypesFromExpr(expr ast.Expr, packageName
 	case *ast.Ident:
 		// Direct variable reference: c.JSON(200, user)
 		// We can't determine the type here without more context
-		
+
 	case *ast.CompositeLit:
 		// Handle struct literals: c.JSON(200, Product{})
 		if ident, ok := e.Type.(*ast.Ident); ok {
@@ -757,7 +756,7 @@ func (pp *ProjectParser) trackReferencedTypesFromExpr(expr ast.Expr, packageName
 				pp.trackReferencedTypesFromStruct(structType, packageName)
 			}
 		}
-		
+
 		// Handle array/slice literals: c.JSON(200, []Product{})
 		if arrayType, ok := e.Type.(*ast.ArrayType); ok {
 			if ident, ok := arrayType.Elt.(*ast.Ident); ok {
@@ -768,11 +767,11 @@ func (pp *ProjectParser) trackReferencedTypesFromExpr(expr ast.Expr, packageName
 				}
 			}
 		}
-		
+
 	case *ast.IndexExpr:
 		// Handle gin.H: c.JSON(200, gin.H{"key": "value"})
 		// No specific type to track here
-		
+
 	}
 }
 
@@ -794,7 +793,7 @@ func (pp *ProjectParser) trackReferencedTypesFromStruct(structType *ast.StructTy
 				pp.referencedTypes[fullName] = true
 			}
 		}
-		
+
 		// Handle array types
 		if arrayType, ok := field.Type.(*ast.ArrayType); ok {
 			elementTypeName := pp.getBaseTypeName(arrayType.Elt)
@@ -812,7 +811,7 @@ func (pp *ProjectParser) trackReferencedTypesFromStruct(structType *ast.StructTy
 				}
 			}
 		}
-		
+
 		// Handle pointer types
 		if starExpr, ok := field.Type.(*ast.StarExpr); ok {
 			pointerTypeName := pp.getBaseTypeName(starExpr.X)
@@ -882,9 +881,4 @@ func (pp *ProjectParser) markNestedReferencedTypes() {
 			break
 		}
 	}
-}
-
-// trackReferencedType tracks a referenced type
-func (pp *ProjectParser) trackReferencedType(fullName string) {
-	pp.referencedTypes[fullName] = true
 }

@@ -44,10 +44,10 @@ func TestParseHandler1(t *testing.T) {
 
 		// Check fields
 		expectedFields := map[string]struct {
-			typeName   string
-			formName   string
-			isPointer  bool
-			isEnum     bool
+			typeName  string
+			formName  string
+			isPointer bool
+			isEnum    bool
 		}{
 			"Offset": {"int", "offset", false, false},
 			"Limit":  {"int", "limit", false, false},
@@ -428,9 +428,10 @@ func TestParseHandler1(t *testing.T) {
 		// Check that Address and User types are detected
 		var addressType, userType *ResponseType
 		for _, resp := range result.ResponseTypes {
-			if resp.Name == "Address" {
+			switch resp.Name {
+			case "Address":
 				addressType = &resp
-			} else if resp.Name == "User" {
+			case "User":
 				userType = &resp
 			}
 		}
@@ -466,10 +467,10 @@ func TestParseTypescriptMapping(t *testing.T) {
 	parser := NewParser()
 
 	tests := []struct {
-		goType     string
-		tsType     string
-		isPointer  bool
-		isArray    bool
+		goType    string
+		tsType    string
+		isPointer bool
+		isArray   bool
 	}{
 		{"string", "string", false, false},
 		{"int", "number", false, false},

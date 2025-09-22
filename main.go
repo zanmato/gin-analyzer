@@ -4,8 +4,6 @@ import (
 	"log"
 	"path/filepath"
 
-	"go.uber.org/zap"
-
 	"github.com/alecthomas/kong"
 	"github.com/zanmato/gin-analyzer/internal/vuegenerator"
 )
@@ -23,13 +21,6 @@ var CLI struct {
 }
 
 func main() {
-	logger, err := zap.NewDevelopment()
-	if err != nil {
-		log.Fatalf("can't initialize zap logger: %v", err)
-	}
-
-	defer logger.Sync() // Flushes buffer, if any
-
 	kong.Parse(&CLI)
 
 	// Create generator configuration
@@ -43,29 +34,26 @@ func main() {
 	// Generate Vue composables and TypeScript interfaces
 	result, err := vuegenerator.GenerateFromProject(CLI.RoutingFile, CLI.ProjectRoot, config)
 	if err != nil {
-		logger.Fatal("failed to generate project", zap.Error(err))
+		log.Fatalf("failed to generate project %v", err)
 	}
 
-	logger.Info("Generation complete",
-		zap.Int("totalRoutes", result.TotalRoutes),
-		zap.Int("totalTypes", result.TotalTypes),
-		zap.Int("generatedComposables", result.GeneratedComposables),
+	log.Printf("Generation complete, total routes: %d, total types: %d, generated composables: %d",
+		result.TotalRoutes,
+		result.TotalTypes,
+		result.GeneratedComposables,
 	)
 
 	for _, file := range result.InterfaceFiles {
-		logger.Info("Generated interface file", zap.String("path", file.Path))
+		log.Printf("Generated interface file: %s", file.Path)
 	}
 	for _, file := range result.ComposableFiles {
-		logger.Info("Generated composable file", zap.String("path", file.Path))
+		log.Printf("Generated composable file: %s", file.Path)
 	}
 	for _, file := range result.UtilsFiles {
-		logger.Info("Generated utils file", zap.String("path", file.Path))
+		log.Printf("Generated utils file: %s", file.Path)
 	}
 
 	if len(result.Errors) > 0 {
-		logger.Error("Generation finished with errors")
-		for _, err := range result.Errors {
-			logger.Error(err.Error())
-		}
+		log.Printf("Generation finished with errors %#v", result.Errors)
 	}
 }

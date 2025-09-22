@@ -11,6 +11,8 @@ import (
 	"unicode"
 
 	"github.com/zanmato/gin-analyzer/internal/parser"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 //go:embed templates/*.tmpl
@@ -32,7 +34,6 @@ func NewInterfaceGenerator(config GeneratorConfig) *InterfaceGenerator {
 func (ig *InterfaceGenerator) Generate(result *parser.ProjectParseResult) ([]GeneratedFile, error) {
 	// Filter response types to only include referenced ones
 	filteredTypes := ig.filterReferencedTypes(result.ResponseTypes, result.ReferencedTypes)
-
 
 	// Group response types by package
 	packageTypes := ig.groupTypesByPackage(filteredTypes)
@@ -107,7 +108,7 @@ func (ig *InterfaceGenerator) generateInterfaceFile(packageName string, types []
 		Imports:    []TypeImport{},
 		Interfaces: []InterfaceDefinition{},
 		Enums:      []EnumDefinition{},
-		Namespace:  strings.Title(packageName), // Use Title case for namespace
+		Namespace:  cases.Title(language.English).String(packageName), // Use Title case for namespace
 	}
 
 	// Track cross-package imports
@@ -163,12 +164,6 @@ func (ig *InterfaceGenerator) generateInterfaceFile(packageName string, types []
 		Content: content,
 		Package: packageName,
 	}, nil
-}
-
-// convertToInterface converts a parser.ResponseType to InterfaceDefinition
-func (ig *InterfaceGenerator) convertToInterface(responseType parser.ResponseType) InterfaceDefinition {
-	importMap := make(map[string][]string) // dummy map for compatibility
-	return ig.convertToInterfaceWithImports(responseType, "", importMap)
 }
 
 // convertToInterfaceWithImports converts a parser.ResponseType to InterfaceDefinition while tracking cross-package imports
@@ -242,7 +237,7 @@ func (ig *InterfaceGenerator) cleanInterfaceName(name string) string {
 		packageName := name[:dotIndex]
 		typeName := name[dotIndex+1:]
 		// Transform "common.Image" to "CommonImage"
-		name = strings.Title(packageName) + typeName
+		name = cases.Title(language.English).String(packageName) + typeName
 	}
 
 	// Replace any remaining invalid characters
@@ -252,7 +247,7 @@ func (ig *InterfaceGenerator) cleanInterfaceName(name string) string {
 
 	// Ensure it starts with a capital letter for TypeScript convention
 	if len(name) > 0 && !unicode.IsUpper(rune(name[0])) {
-		name = strings.Title(name)
+		name = cases.Title(language.English).String(name)
 	}
 
 	return name
@@ -313,7 +308,7 @@ func (ig *InterfaceGenerator) camelCase(s string) string {
 	// First word lowercase, rest title case
 	result := strings.ToLower(words[0])
 	for i := 1; i < len(words); i++ {
-		result += strings.Title(strings.ToLower(words[i]))
+		result += cases.Title(language.English).String(strings.ToLower(words[i]))
 	}
 
 	return result
